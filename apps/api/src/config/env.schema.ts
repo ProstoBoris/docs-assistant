@@ -14,6 +14,8 @@ export const envSchema = z.object({
   // so it must be long, random, and different in every environment.
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+  // How long someone stays signed in without logging in again.
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(14),
 });
 
 export type Env = z.infer<typeof envSchema>;

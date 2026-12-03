@@ -199,4 +199,86 @@ describe('Auth (e2e)', () => {
       expect(response.body.message).toBe('Account no longer exists');
     });
   });
+
+  describe('refresh tokens', () => {
+    /** Reads the refresh token out of a response's Set-Cookie header. */
+    function refreshCookieOf(response: request.Response): string {
+      const header = response.headers['set-cookie'] as unknown as string[];
+      const cookie = header.find((c) => c.startsWith('refresh_token='));
+      if (!cookie) {
+        throw new Error('No refresh_token cookie in the response');
+      }
+      return cookie;
+    }
+
+    function cookieHeader(setCookie: string): string {
+      return setCookie.split(';')[0];
+    }
+
+    async function logIn(): Promise<string> {
+      await request(app.getHttpServer())
+        .post('/api/auth/register')
+        .send(validUser)
+        .expect(201);
+      const response = await request(app.getHttpServer())
+        .post('/api/auth/login')
+        .send({ email: validUser.email, password: validUser.password })
+        .expect(200);
+      return refreshCookieOf(response);
+    }
+
+    function refresh(setCookie?: string) {
+      const call = request(app.getHttpServer()).post('/api/auth/refresh');
+      return setCookie ? call.set('Cookie', cookieHeader(setCookie)) : call;
+    }
+
+    it('login sets a locked-down refresh token cookie', async () => {
+      const cookie = await logIn();
+
+      expect(cookie).toMatch(/HttpOnly/);
+      expect(cookie).toMatch(/SameSite=Strict/);
+      expect(cookie).toMatch(/Path=\/api\/auth/);
+    });
+
+    it('swaps a refresh token for a working access token and a new refresh token', async () => {
+      const first = await logIn();
+
+      const response = await refresh(first).expect(200);
+      const second = refreshCookieOf(response);
+
+      expect(cookieHeader(second)).not.toBe(cookieHeader(first));
+      await request(app.getHttpServer())
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${response.body.accessToken}`)
+        .expect(200);
+    });
+
+    it('treats reuse of an old refresh token as theft and ends the session', async () => {
+      const first = await logIn();
+      const second = refreshCookieOf(await refresh(first).expect(200));
+
+      // Someone replays the token that was already exchanged...
+      await refresh(first).expect(401);
+      // ...so the newest token in that family stops working too.
+      await refresh(second).expect(401);
+    });
+
+    it('rejects a request without a refresh token', async () => {
+      const response = await refresh().expect(401);
+
+      expect(response.body.message).toBe('Missing refresh token');
+    });
+
+    it('logout revokes the refresh token and clears the cookie', async () => {
+      const cookie = await logIn();
+
+      const response = await request(app.getHttpServer())
+        .post('/api/auth/logout')
+        .set('Cookie', cookieHeader(cookie))
+        .expect(204);
+
+      expect(refreshCookieOf(response)).toMatch(/^refresh_token=;/);
+      await refresh(cookie).expect(401);
+    });
+  });
 });

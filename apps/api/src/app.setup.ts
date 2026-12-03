@@ -1,4 +1,5 @@
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
+import cookieParser from 'cookie-parser';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
 
 /**
@@ -8,6 +9,9 @@ import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
 export function configureApp(app: INestApplication): void {
   // Every route lives under /api, e.g. GET /api/health.
   app.setGlobalPrefix('api');
+
+  // Makes cookies available as request.cookies (used for refresh tokens).
+  app.use(cookieParser());
 
   // Validate request bodies, query strings and params against their DTO
   // classes: unknown fields are rejected, and values are converted to the

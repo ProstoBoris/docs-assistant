@@ -6,13 +6,19 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { Env } from '../config/env.schema.js';
+import type { User } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import { toUserResponse, type UserResponse } from '../users/user.response.js';
 import type { AccessTokenPayload, AuthUser } from './auth-user.js';
 import type { LoginDto } from './dto/login.dto.js';
 import type { RegisterDto } from './dto/register.dto.js';
 import { PasswordHasher } from './password-hasher.js';
+import {
+  RefreshTokensService,
+  type IssuedRefreshToken,
+} from './refresh-tokens.service.js';
 
+/** The response body of login and refresh. */
 export type LoginResponse = {
   accessToken: string;
   tokenType: 'Bearer';
@@ -21,7 +27,11 @@ export type LoginResponse = {
   user: UserResponse;
 };
 
+/** A login response plus the refresh token, which goes into a cookie. */
+export type AuthSession = LoginResponse & { refreshToken: IssuedRefreshToken };
+
 const INVALID_CREDENTIALS = 'Invalid email or password';
+const INVALID_REFRESH_TOKEN = 'Invalid or expired refresh token';
 
 @Injectable()
 export class AuthService {
@@ -32,6 +42,7 @@ export class AuthService {
   constructor(
     private readonly users: UsersService,
     private readonly passwordHasher: PasswordHasher,
+    private readonly refreshTokens: RefreshTokensService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService<Env, true>,
   ) {
@@ -54,7 +65,7 @@ export class AuthService {
     return toUserResponse(user);
   }
 
-  async login(dto: LoginDto): Promise<LoginResponse> {
+  async login(dto: LoginDto): Promise<AuthSession> {
     const user = await this.users.findByEmailWithPasswordHash(dto.email);
 
     if (!user) {
@@ -68,13 +79,25 @@ export class AuthService {
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
 
-    const payload: AccessTokenPayload = { sub: user.id };
-    return {
-      accessToken: await this.jwt.signAsync(payload),
-      tokenType: 'Bearer',
-      expiresIn: this.config.get('JWT_ACCESS_TTL_SECONDS', { infer: true }),
-      user: toUserResponse(user),
-    };
+    return this.createSession(user, await this.refreshTokens.issue(user.id));
+  }
+
+  /** Swaps a refresh token for a new access token and a new refresh token. */
+  async refresh(refreshToken: string): Promise<AuthSession> {
+    const rotated = await this.refreshTokens.rotate(refreshToken);
+    if (!rotated) {
+      throw new UnauthorizedException(INVALID_REFRESH_TOKEN);
+    }
+
+    const user = await this.users.findById(rotated.userId);
+    if (!user) {
+      throw new UnauthorizedException(INVALID_REFRESH_TOKEN);
+    }
+    return this.createSession(user, rotated.next);
+  }
+
+  async logout(refreshToken: string): Promise<void> {
+    await this.refreshTokens.revokeFamilyOf(refreshToken);
   }
 
   async me(authUser: AuthUser): Promise<UserResponse> {
@@ -84,5 +107,19 @@ export class AuthService {
       throw new UnauthorizedException('Account no longer exists');
     }
     return toUserResponse(user);
+  }
+
+  private async createSession(
+    user: User,
+    refreshToken: IssuedRefreshToken,
+  ): Promise<AuthSession> {
+    const payload: AccessTokenPayload = { sub: user.id };
+    return {
+      accessToken: await this.jwt.signAsync(payload),
+      tokenType: 'Bearer',
+      expiresIn: this.config.get('JWT_ACCESS_TTL_SECONDS', { infer: true }),
+      user: toUserResponse(user),
+      refreshToken,
+    };
   }
 }
