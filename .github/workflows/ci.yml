@@ -20,6 +20,8 @@ jobs:
       # create and migrate the test database themselves.
       DATABASE_URL: postgres://docs:docs@localhost:5432/docs_assistant
       TEST_DATABASE_URL: postgres://docs:docs@localhost:5432/docs_assistant_test
+      # Placeholder for CI only; real environments get their own secret.
+      JWT_ACCESS_SECRET: ci-only-secret-that-is-at-least-32-characters
     services:
       postgres:
         image: pgvector/pgvector:pg17

@@ -18,4 +18,17 @@ export class UsersService {
   create(data: NewUser): Promise<User> {
     return this.users.save(this.users.create(data));
   }
+
+  findById(id: string): Promise<User | null> {
+    return this.users.findOneBy({ id });
+  }
+
+  /** The only lookup that loads the password hash, for checking a login. */
+  findByEmailWithPasswordHash(email: string): Promise<User | null> {
+    return this.users
+      .createQueryBuilder('user')
+      .addSelect('user.passwordHash')
+      .where('user.email = :email', { email })
+      .getOne();
+  }
 }

@@ -1,32 +1,41 @@
 import { validateEnv } from './env.schema.js';
 
 const DATABASE_URL = 'postgres://docs:docs@localhost:5432/docs_assistant';
+const JWT_ACCESS_SECRET = 'a'.repeat(32);
+const required = { DATABASE_URL, JWT_ACCESS_SECRET };
 
 describe('validateEnv', () => {
   it('applies defaults for optional variables', () => {
-    const env = validateEnv({ DATABASE_URL });
+    const env = validateEnv(required);
 
     expect(env.NODE_ENV).toBe('development');
     expect(env.PORT).toBe(3000);
+    expect(env.JWT_ACCESS_TTL_SECONDS).toBe(900);
   });
 
   it('converts PORT from a string to a number', () => {
-    expect(validateEnv({ DATABASE_URL, PORT: '4000' }).PORT).toBe(4000);
+    expect(validateEnv({ ...required, PORT: '4000' }).PORT).toBe(4000);
   });
 
   it('rejects a missing DATABASE_URL', () => {
-    expect(() => validateEnv({})).toThrow(/DATABASE_URL/);
+    expect(() => validateEnv({ JWT_ACCESS_SECRET })).toThrow(/DATABASE_URL/);
   });
 
   it('rejects a DATABASE_URL that is not a Postgres URL', () => {
     expect(() =>
-      validateEnv({ DATABASE_URL: 'mysql://localhost:3306/db' }),
+      validateEnv({ ...required, DATABASE_URL: 'mysql://localhost:3306/db' }),
     ).toThrow(/DATABASE_URL/);
   });
 
   it('rejects an unknown NODE_ENV', () => {
-    expect(() => validateEnv({ DATABASE_URL, NODE_ENV: 'staging' })).toThrow(
+    expect(() => validateEnv({ ...required, NODE_ENV: 'staging' })).toThrow(
       /NODE_ENV/,
     );
+  });
+
+  it('rejects a JWT secret shorter than 32 characters', () => {
+    expect(() =>
+      validateEnv({ ...required, JWT_ACCESS_SECRET: 'too-short' }),
+    ).toThrow(/JWT_ACCESS_SECRET/);
   });
 });
