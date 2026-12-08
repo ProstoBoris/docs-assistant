@@ -17,6 +17,7 @@
     "lint": "pnpm -r run lint",
     "test": "pnpm -r --if-present run test",
     "test:e2e": "pnpm -r --if-present run test:e2e",
-    "build": "pnpm -r run build"
+    "build": "pnpm -r run build",
+    "docker:build": "docker build -t docs-assistant ."
   }
 }

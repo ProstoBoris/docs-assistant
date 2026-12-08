@@ -16,6 +16,10 @@ export const envSchema = z.object({
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
   // How long someone stays signed in without logging in again.
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(14),
+  // In production the API also serves the built web app from this folder,
+  // so the whole site runs on one address. Unset in development, where
+  // Vite serves the web app.
+  WEB_DIST_PATH: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
