@@ -53,3 +53,41 @@ jobs:
       - run: pnpm build
       - run: pnpm db:migrate
       - run: pnpm test:e2e
+
+  publish:
+    name: Publish Docker image
+    needs: verify
+    # Only for commits that land on main, never for pull requests.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # Registry image names must be lowercase.
+      IMAGE: ghcr.io/prostoboris/docs-assistant
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      # GITHUB_TOKEN is issued to every workflow run; no secret to manage.
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Tagged with the commit hash, so every deployed version can be traced
+      # to its exact code, and with "latest" for convenience.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
