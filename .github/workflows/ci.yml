@@ -91,3 +91,62 @@ jobs:
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to Azure
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One deploy at a time; a newer push waits instead of racing this one.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      # Lets the job ask GitHub for a short-lived OIDC token, which Azure
+      # accepts instead of a stored password.
+      id-token: write
+    env:
+      APP_NAME: docs-assistant
+      RESOURCE_GROUP: docs-assistant-rg
+    steps:
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Roll out the image built from this commit
+        run: |
+          az extension add --name containerapp --upgrade --only-show-errors
+          az containerapp update \
+            --name "$APP_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --image "ghcr.io/prostoboris/docs-assistant:${{ github.sha }}" \
+            --only-show-errors \
+            --output none
+
+      # Waits until Azure reports the new revision (this version of the app)
+      # as ready, then until it answers its health check. The container runs
+      # migrations before starting, so a healthy answer also means the
+      # database is reachable and up to date.
+      - name: Wait until the new version is healthy
+        run: |
+          show() {
+            az containerapp show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+              --query "$1" --output tsv
+          }
+          host=$(show properties.configuration.ingress.fqdn)
+          revision=$(show properties.latestRevisionName)
+          for attempt in $(seq 1 30); do
+            if [ "$(show properties.latestReadyRevisionName)" = "$revision" ] &&
+              curl --fail --silent --show-error --max-time 10 "https://$host/api/health"; then
+              echo
+              echo "Revision $revision is live at https://$host"
+              exit 0
+            fi
+            echo "Attempt $attempt: $revision not healthy yet, retrying in 10 seconds"
+            sleep 10
+          done
+          echo "Revision $revision did not become healthy within 5 minutes" >&2
+          exit 1
