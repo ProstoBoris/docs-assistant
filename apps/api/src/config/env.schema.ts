@@ -20,6 +20,14 @@ export const envSchema = z.object({
   // so the whole site runs on one address. Unset in development, where
   // Vite serves the web app.
   WEB_DIST_PATH: z.string().optional(),
+  // Where uploaded files are kept. "UseDevelopmentStorage=true" points at
+  // the Azurite emulator from docker-compose.yml.
+  AZURE_STORAGE_CONNECTION_STRING: z.string().min(1),
+  // Azure container names: 3-63 lowercase letters, digits and hyphens.
+  AZURE_STORAGE_CONTAINER: z
+    .string()
+    .regex(/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/)
+    .default('documents'),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -12,6 +12,9 @@ export default defineConfig({
       NODE_ENV: 'test',
       DATABASE_URL: TEST_DATABASE_URL,
       JWT_ACCESS_SECRET: 'test-only-secret-that-is-at-least-32-characters',
+      // Azurite, with a container of its own so tests never touch dev files.
+      AZURE_STORAGE_CONNECTION_STRING: 'UseDevelopmentStorage=true',
+      AZURE_STORAGE_CONTAINER: 'documents-test',
     },
     // Test files share one database, so run them one at a time.
     fileParallelism: false,

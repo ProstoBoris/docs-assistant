@@ -2,7 +2,11 @@ import { validateEnv } from './env.schema.js';
 
 const DATABASE_URL = 'postgres://docs:docs@localhost:5432/docs_assistant';
 const JWT_ACCESS_SECRET = 'a'.repeat(32);
-const required = { DATABASE_URL, JWT_ACCESS_SECRET };
+const required = {
+  DATABASE_URL,
+  JWT_ACCESS_SECRET,
+  AZURE_STORAGE_CONNECTION_STRING: 'UseDevelopmentStorage=true',
+};
 
 describe('validateEnv', () => {
   it('applies defaults for optional variables', () => {
@@ -12,6 +16,7 @@ describe('validateEnv', () => {
     expect(env.PORT).toBe(3000);
     expect(env.JWT_ACCESS_TTL_SECONDS).toBe(900);
     expect(env.REFRESH_TOKEN_TTL_DAYS).toBe(14);
+    expect(env.AZURE_STORAGE_CONTAINER).toBe('documents');
   });
 
   it('converts PORT from a string to a number', () => {
