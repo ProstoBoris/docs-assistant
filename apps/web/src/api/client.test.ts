@@ -112,4 +112,18 @@ describe('apiFetch', () => {
       'password is too short',
     ])
   })
+
+  it('leaves the content type of file uploads to the browser', async () => {
+    const fetch = vi.fn(async (_path: string, _init?: RequestInit) =>
+      json(201, { ok: true }),
+    )
+    vi.stubGlobal('fetch', fetch)
+    const body = new FormData()
+    body.append('file', new Blob(['hello']), 'notes.txt')
+
+    await apiFetch('/api/documents', { method: 'POST', body })
+
+    const init = fetch.mock.calls[0][1]
+    expect(new Headers(init?.headers).has('Content-Type')).toBe(false)
+  })
 })

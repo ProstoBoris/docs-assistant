@@ -123,7 +123,9 @@ function send(path: string, init: RequestInit): Promise<Response> {
   if (accessToken) {
     headers.set('Authorization', `Bearer ${accessToken}`)
   }
-  if (init.body !== undefined && !headers.has('Content-Type')) {
+  // JSON bodies are sent as strings. Other bodies, like FormData for file
+  // uploads, need the browser to set the type itself (with its boundary).
+  if (typeof init.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
   return fetch(path, { ...init, headers })
