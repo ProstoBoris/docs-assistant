@@ -298,10 +298,21 @@ a {
   text-align: center;
 }
 
+.document__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .document__name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.document__reason {
+  color: var(--danger);
+  font-size: 0.8125rem;
 }
 
 .document__actions {
@@ -321,6 +332,19 @@ a {
 .badge--processing {
   background: color-mix(in srgb, var(--pending) 18%, transparent);
   color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .badge--uploaded,
+  .badge--processing {
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
 }
 
 .badge--ready {

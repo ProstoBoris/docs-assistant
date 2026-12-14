@@ -8,6 +8,8 @@ export type DocumentItem = {
   contentType: string
   sizeBytes: number
   status: DocumentStatus
+  /** Why indexing failed, in words the user can act on. */
+  failureReason: string | null
   createdAt: string
 }
 
@@ -23,6 +25,23 @@ export function uploadDocument(file: File): Promise<DocumentItem> {
   const body = new FormData()
   body.append('file', file)
   return apiFetch<DocumentItem>('/api/documents', { method: 'POST', body })
+}
+
+/** Queues a failed document to be indexed again. */
+export function retryIndexing(id: string): Promise<DocumentItem> {
+  return apiFetch<DocumentItem>(`/api/documents/${id}/reindex`, {
+    method: 'POST',
+  })
+}
+
+/** True while any document still waits for, or is in, indexing. */
+export function isIndexing(documents: DocumentItem[] | undefined): boolean {
+  return (
+    documents?.some(
+      (document) =>
+        document.status === 'uploaded' || document.status === 'processing',
+    ) ?? false
+  )
 }
 
 export function deleteDocument(id: string): Promise<void> {
