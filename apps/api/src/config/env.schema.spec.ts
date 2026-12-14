@@ -44,4 +44,15 @@ describe('validateEnv', () => {
       validateEnv({ ...required, JWT_ACCESS_SECRET: 'too-short' }),
     ).toThrow(/JWT_ACCESS_SECRET/);
   });
+
+  it('requires OPENAI_API_KEY in production only', () => {
+    expect(validateEnv(required).OPENAI_API_KEY).toBeUndefined();
+    expect(() => validateEnv({ ...required, NODE_ENV: 'production' })).toThrow(
+      /OPENAI_API_KEY is required in production/,
+    );
+    expect(
+      validateEnv({ ...required, NODE_ENV: 'production', OPENAI_API_KEY: 'k' })
+        .OPENAI_API_KEY,
+    ).toBe('k');
+  });
 });

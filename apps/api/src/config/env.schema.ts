@@ -4,7 +4,7 @@ import { z } from 'zod';
  * Every environment variable the API reads, with its type and default.
  * The app refuses to start if any of them is missing or malformed.
  */
-export const envSchema = z.object({
+const baseSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
     .default('development'),
@@ -28,7 +28,19 @@ export const envSchema = z.object({
     .string()
     .regex(/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/)
     .default('documents'),
+  // Turns document chunks and questions into embeddings. Optional in
+  // development and tests, so the app runs without one; required in
+  // production (checked below).
+  OPENAI_API_KEY: z.string().min(1).optional(),
 });
+
+export const envSchema = baseSchema.refine(
+  (env) => env.NODE_ENV !== 'production' || env.OPENAI_API_KEY !== undefined,
+  {
+    path: ['OPENAI_API_KEY'],
+    message: 'OPENAI_API_KEY is required in production',
+  },
+);
 
 export type Env = z.infer<typeof envSchema>;
 

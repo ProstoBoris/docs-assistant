@@ -63,6 +63,7 @@ describe('Documents (e2e)', () => {
       contentType: 'text/plain',
       sizeBytes: Buffer.byteLength('Vacation: 25 days.'),
       status: 'uploaded',
+      failureReason: null,
       createdAt: expect.any(String),
     });
 

@@ -5,6 +5,7 @@ import { validateEnv } from './config/env.schema.js';
 import { DatabaseModule } from './database/database.module.js';
 import { DocumentsModule } from './documents/documents.module.js';
 import { HealthModule } from './health/health.module.js';
+import { IndexingModule } from './indexing/indexing.module.js';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { HealthModule } from './health/health.module.js';
     HealthModule,
     AuthModule,
     DocumentsModule,
+    IndexingModule,
   ],
 })
 export class AppModule {}

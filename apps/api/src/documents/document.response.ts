@@ -6,6 +6,7 @@ export type DocumentResponse = {
   contentType: string;
   sizeBytes: number;
   status: DocumentStatus;
+  failureReason: string | null;
   createdAt: string;
 };
 
@@ -16,6 +17,7 @@ export function toDocumentResponse(document: Document): DocumentResponse {
     contentType: document.contentType,
     sizeBytes: document.sizeBytes,
     status: document.status,
+    failureReason: document.failureReason,
     createdAt: document.createdAt.toISOString(),
   };
 }

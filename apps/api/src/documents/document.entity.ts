@@ -10,9 +10,8 @@ import {
 import { User } from '../users/user.entity.js';
 
 /**
- * Where a document is in its life. Only "uploaded" exists so far; the
- * indexing milestone moves documents on to "processing", then "ready"
- * or "failed".
+ * Where a document is in its life: "uploaded", then "processing" while it
+ * is being indexed, then "ready" to answer questions, or "failed".
  */
 export type DocumentStatus = 'uploaded' | 'processing' | 'ready' | 'failed';
 
@@ -46,6 +45,15 @@ export class Document {
 
   @Column({ type: 'varchar', length: 20, default: 'uploaded' })
   status: DocumentStatus;
+
+  /** Why indexing failed, in words the user can act on. */
+  @Column({
+    name: 'failure_reason',
+    type: 'varchar',
+    length: 500,
+    nullable: true,
+  })
+  failureReason: string | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
