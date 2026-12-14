@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router'
 import { GuestOnly, RequireAuth } from './auth/RouteGuards'
 import { Layout } from './components/Layout'
+import { AskPage } from './pages/AskPage'
 import { DocumentsPage } from './pages/DocumentsPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -12,7 +13,10 @@ export const router = createBrowserRouter([
     children: [
       {
         element: <RequireAuth />,
-        children: [{ index: true, element: <DocumentsPage /> }],
+        children: [
+          { index: true, element: <DocumentsPage /> },
+          { path: 'ask', element: <AskPage /> },
+        ],
       },
       {
         element: <GuestOnly />,

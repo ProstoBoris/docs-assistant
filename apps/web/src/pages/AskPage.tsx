@@ -1,0 +1,115 @@
+import { useMutation } from '@tanstack/react-query'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Link } from 'react-router'
+import { askQuestion, MAX_QUESTION_LENGTH, type Answer } from '../api/questions'
+import { AnswerView } from '../components/AnswerView'
+import { FormErrors } from '../components/FormErrors'
+
+type Turn = {
+  id: number
+  question: string
+  answer?: Answer
+  error?: unknown
+}
+
+export function AskPage() {
+  // The conversation lives only on this page: each question is answered
+  // on its own, and leaving the page starts a new conversation.
+  const [turns, setTurns] = useState<Turn[]>([])
+  const [question, setQuestion] = useState('')
+  const nextId = useRef(1)
+  const bottom = useRef<HTMLDivElement>(null)
+
+  const ask = useMutation({
+    mutationFn: ({ question }: { id: number; question: string }) =>
+      askQuestion(question),
+    onSuccess: (answer, { id }) =>
+      setTurns((current) =>
+        current.map((turn) => (turn.id === id ? { ...turn, answer } : turn)),
+      ),
+    onError: (error, { id }) =>
+      setTurns((current) =>
+        current.map((turn) => (turn.id === id ? { ...turn, error } : turn)),
+      ),
+  })
+
+  // Keeps the newest question and its answer in view.
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [turns])
+
+  const trimmed = question.trim()
+  const canAsk = trimmed !== '' && !ask.isPending
+
+  function submit(event?: FormEvent) {
+    event?.preventDefault()
+    if (!canAsk) {
+      return
+    }
+    const id = nextId.current++
+    setTurns((current) => [...current, { id, question: trimmed }])
+    setQuestion('')
+    ask.mutate({ id, question: trimmed })
+  }
+
+  // Enter sends; Shift+Enter starts a new line.
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+      submit(event)
+    }
+  }
+
+  return (
+    <section className="page ask">
+      <header className="page__header">
+        <h1>Ask your documents</h1>
+        <p className="muted">
+          Answers come only from your <Link to="/">indexed documents</Link>, with
+          the passages they are based on.
+        </p>
+      </header>
+
+      {turns.length === 0 ? (
+        <p className="empty muted">
+          Try a question like “How many days of paid leave do I get?”
+        </p>
+      ) : (
+        <ol className="turns">
+          {turns.map((turn) => (
+            <li key={turn.id} className="turn">
+              <p className="turn__question">{turn.question}</p>
+              <div className="card turn__answer" aria-live="polite">
+                {turn.answer ? (
+                  <AnswerView answer={turn.answer} />
+                ) : turn.error ? (
+                  <FormErrors error={turn.error} />
+                ) : (
+                  <p className="muted thinking">Reading your documents…</p>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div ref={bottom} />
+
+      <form className="card ask__form" onSubmit={submit}>
+        <label htmlFor="question" className="visually-hidden">
+          Your question
+        </label>
+        <textarea
+          id="question"
+          rows={2}
+          maxLength={MAX_QUESTION_LENGTH}
+          placeholder="Ask a question about your documents"
+          value={question}
+          onChange={(event) => setQuestion(event.target.value)}
+          onKeyDown={onKeyDown}
+        />
+        <button type="submit" className="button" disabled={!canAsk}>
+          {ask.isPending ? 'Answering…' : 'Ask'}
+        </button>
+      </form>
+    </section>
+  )
+}

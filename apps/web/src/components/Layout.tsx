@@ -1,4 +1,4 @@
-import { Link, Outlet } from 'react-router'
+import { Link, NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import { ApiStatus } from './ApiStatus'
 
@@ -8,9 +8,21 @@ export function Layout() {
   return (
     <div className="shell">
       <header className="topbar">
-        <Link to="/" className="brand">
-          Docs Assistant
-        </Link>
+        <div className="topbar__start">
+          <Link to="/" className="brand">
+            Docs Assistant
+          </Link>
+          {auth.status === 'signedIn' && (
+            <nav className="nav">
+              <NavLink to="/" end className="nav__link">
+                Documents
+              </NavLink>
+              <NavLink to="/ask" className="nav__link">
+                Ask
+              </NavLink>
+            </nav>
+          )}
+        </div>
         <div className="topbar__end">
           <ApiStatus />
           {auth.status === 'signedIn' && (
