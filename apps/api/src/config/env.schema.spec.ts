@@ -17,6 +17,7 @@ describe('validateEnv', () => {
     expect(env.JWT_ACCESS_TTL_SECONDS).toBe(900);
     expect(env.REFRESH_TOKEN_TTL_DAYS).toBe(14);
     expect(env.AZURE_STORAGE_CONTAINER).toBe('documents');
+    expect(env.OPENAI_ANSWER_MODEL).toBe('gpt-6-luna');
   });
 
   it('converts PORT from a string to a number', () => {

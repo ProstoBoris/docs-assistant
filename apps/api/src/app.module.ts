@@ -6,6 +6,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { DocumentsModule } from './documents/documents.module.js';
 import { HealthModule } from './health/health.module.js';
 import { IndexingModule } from './indexing/indexing.module.js';
+import { QuestionsModule } from './questions/questions.module.js';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { IndexingModule } from './indexing/indexing.module.js';
     AuthModule,
     DocumentsModule,
     IndexingModule,
+    QuestionsModule,
   ],
 })
 export class AppModule {}

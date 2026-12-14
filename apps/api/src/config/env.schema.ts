@@ -32,6 +32,9 @@ const baseSchema = z.object({
   // development and tests, so the app runs without one; required in
   // production (checked below).
   OPENAI_API_KEY: z.string().min(1).optional(),
+  // The OpenAI model that writes answers. A small, cheap one is enough,
+  // since it only has to find the answer in a few passages.
+  OPENAI_ANSWER_MODEL: z.string().min(1).default('gpt-6-luna'),
 });
 
 export const envSchema = baseSchema.refine(
