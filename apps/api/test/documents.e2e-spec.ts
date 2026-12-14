@@ -1,9 +1,12 @@
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
+import { PgBoss } from 'pg-boss';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { INDEXING_QUEUE } from '../src/indexing/indexing-queue.js';
+import { IndexingWorker } from '../src/indexing/indexing.worker.js';
 import { resetDatabase } from './database.js';
 
 describe('Documents (e2e)', () => {
@@ -12,7 +15,12 @@ describe('Documents (e2e)', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      // Indexing runs in indexing-jobs.e2e-spec.ts; here documents stay
+      // "uploaded".
+      .overrideProvider(IndexingWorker)
+      .useValue({})
+      .compile();
 
     app = moduleRef.createNestApplication();
     configureApp(app);
@@ -120,6 +128,38 @@ describe('Documents (e2e)', () => {
       .delete(`/api/documents/${id}`)
       .set('Authorization', bob)
       .expect(404);
+    await request(app.getHttpServer())
+      .post(`/api/documents/${id}/reindex`)
+      .set('Authorization', bob)
+      .expect(404);
+  });
+
+  it('queues an indexing job for each upload', async () => {
+    const auth = await signUp('ada@example.com');
+    const { body } = await upload(auth, 'Some notes.', 'notes.txt').expect(201);
+
+    const jobs = await app.get(PgBoss).findJobs(INDEXING_QUEUE);
+    expect(jobs.map((job) => job.data)).toEqual([
+      { documentId: (body as { id: string }).id },
+    ]);
+  });
+
+  it('queues no job when the upload is rejected', async () => {
+    const auth = await signUp('ada@example.com');
+    await upload(auth, 'MZ...', 'setup.exe').expect(400);
+
+    expect(await app.get(PgBoss).findJobs(INDEXING_QUEUE)).toEqual([]);
+  });
+
+  it('only re-indexes documents whose indexing failed', async () => {
+    const auth = await signUp('ada@example.com');
+    const { body } = await upload(auth, 'Some notes.', 'notes.txt').expect(201);
+
+    const response = await request(app.getHttpServer())
+      .post(`/api/documents/${(body as { id: string }).id}/reindex`)
+      .set('Authorization', auth)
+      .expect(409);
+    expect(response.body.message).toContain('Only a document');
   });
 
   it('deletes a document', async () => {

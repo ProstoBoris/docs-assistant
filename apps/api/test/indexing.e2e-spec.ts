@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { EMBEDDINGS } from '../src/embeddings/embeddings.js';
 import { IndexingService } from '../src/indexing/indexing.service.js';
+import { IndexingWorker } from '../src/indexing/indexing.worker.js';
 import { resetDatabase } from './database.js';
 import { FakeEmbeddings } from './fake-embeddings.js';
 
@@ -30,6 +31,10 @@ describe('Indexing (e2e)', () => {
     })
       .overrideProvider(EMBEDDINGS)
       .useValue(embeddings)
+      // These tests call IndexingService directly, so no worker should
+      // pick up the jobs that uploads create.
+      .overrideProvider(IndexingWorker)
+      .useValue({})
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -41,6 +46,7 @@ describe('Indexing (e2e)', () => {
   beforeEach(async () => {
     await resetDatabase(app);
     embeddings.failWith = null;
+    embeddings.failTimes = Infinity;
     embeddings.calls = 0;
 
     const credentials = {
@@ -80,20 +86,18 @@ describe('Indexing (e2e)', () => {
   }
 
   function chunksOf(id: string) {
-    return app
-      .get(DataSource)
-      .query<
-        {
-          chunk_index: number;
-          page: number | null;
-          content: string;
-          dims: number;
-        }[]
-      >(
-        `SELECT chunk_index, page, content, vector_dims(embedding) AS dims
+    return app.get(DataSource).query<
+      {
+        chunk_index: number;
+        page: number | null;
+        content: string;
+        dims: number;
+      }[]
+    >(
+      `SELECT chunk_index, page, content, vector_dims(embedding) AS dims
        FROM document_chunks WHERE document_id = $1 ORDER BY chunk_index`,
-        [id],
-      );
+      [id],
+    );
   }
 
   it('indexes a PDF into chunks with page numbers and embeddings', async () => {
@@ -156,6 +160,31 @@ describe('Indexing (e2e)', () => {
         'Indexing failed because of a server problem. Try again later.',
     });
     expect(await chunksOf(id)).toHaveLength(0);
+  });
+
+  it('rethrows a server problem before the last attempt, so it can be retried', async () => {
+    const id = await upload(Buffer.from('Some notes.'), 'notes.txt');
+    embeddings.failWith = new Error('outage');
+
+    await expect(indexing.index(id, { lastAttempt: false })).rejects.toThrow(
+      'outage',
+    );
+
+    expect(await getDocument(id)).toMatchObject({
+      status: 'processing',
+      failureReason: null,
+    });
+  });
+
+  it('fails an unreadable file at once, even before the last attempt', async () => {
+    const id = await upload(
+      await readFile(new URL('./fixtures/scanned.pdf', import.meta.url)),
+      'scan.pdf',
+    );
+
+    await indexing.index(id, { lastAttempt: false });
+
+    expect((await getDocument(id))?.status).toBe('failed');
   });
 
   it('can index a failed document again once the problem is gone', async () => {

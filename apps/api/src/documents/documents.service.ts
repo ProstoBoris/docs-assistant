@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   Logger,
@@ -9,6 +10,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { Repository } from 'typeorm';
 import type { AuthUser } from '../auth/auth-user.js';
+import { IndexingQueue } from '../indexing/indexing-queue.js';
 import { FILE_STORAGE, type FileStorage } from '../storage/file-storage.js';
 import { Document } from './document.entity.js';
 import {
@@ -28,6 +30,7 @@ export class DocumentsService {
     @InjectRepository(Document)
     private readonly documents: Repository<Document>,
     @Inject(FILE_STORAGE) private readonly storage: FileStorage,
+    private readonly indexingQueue: IndexingQueue,
   ) {}
 
   async list(owner: AuthUser): Promise<DocumentResponse[]> {
@@ -54,22 +57,54 @@ export class DocumentsService {
     await this.storage.upload(storageKey, file.buffer, contentType);
 
     try {
-      const document = await this.documents.save(
-        this.documents.create({
-          id,
-          ownerId: owner.id,
-          filename,
-          contentType,
-          sizeBytes: file.buffer.length,
-          storageKey,
-          status: 'uploaded',
-        }),
+      // The row and its indexing job are saved together, or neither is.
+      const document = await this.documents.manager.transaction(
+        async (manager) => {
+          const saved = await manager.save(
+            manager.create(Document, {
+              id,
+              ownerId: owner.id,
+              filename,
+              contentType,
+              sizeBytes: file.buffer.length,
+              storageKey,
+              status: 'uploaded',
+            }),
+          );
+          await this.indexingQueue.enqueue(id, manager);
+          return saved;
+        },
       );
       return toDocumentResponse(document);
     } catch (error) {
       await this.storage.delete(storageKey);
       throw error;
     }
+  }
+
+  /** Puts a failed document back in line to be indexed. */
+  async reindex(owner: AuthUser, id: string): Promise<DocumentResponse> {
+    return this.documents.manager.transaction(async (manager) => {
+      // Locks the row, so two clicks on "Retry" can't queue two jobs.
+      const document = await manager.findOne(Document, {
+        where: { id, ownerId: owner.id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!document) {
+        throw new NotFoundException('Document not found');
+      }
+      if (document.status !== 'failed') {
+        throw new ConflictException(
+          'Only a document whose indexing failed can be indexed again',
+        );
+      }
+
+      document.status = 'uploaded';
+      document.failureReason = null;
+      await manager.save(document);
+      await this.indexingQueue.enqueue(id, manager);
+      return toDocumentResponse(document);
+    });
   }
 
   async delete(owner: AuthUser, id: string): Promise<void> {

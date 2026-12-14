@@ -9,13 +9,16 @@ import {
  * similar vectors, which is enough to test search later.
  */
 export class FakeEmbeddings implements Embeddings {
-  /** Set to make the next call fail, like an outage would. */
+  /** Set to make calls fail, like an outage would. */
   failWith: Error | null = null;
+  /** How many calls fail before the outage is over. */
+  failTimes = Infinity;
   calls = 0;
 
   async embed(texts: string[]): Promise<number[][]> {
     this.calls += 1;
-    if (this.failWith) {
+    if (this.failWith && this.failTimes > 0) {
+      this.failTimes -= 1;
       throw this.failWith;
     }
     return texts.map(vectorFor);

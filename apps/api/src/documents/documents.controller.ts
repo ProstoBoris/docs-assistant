@@ -46,6 +46,16 @@ export class DocumentsController {
     return this.documents.upload(user, file);
   }
 
+  // Answers 202: the document is queued, and its status shows the outcome.
+  @Post(':id/reindex')
+  @HttpCode(202)
+  reindex(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<DocumentResponse> {
+    return this.documents.reindex(user, id);
+  }
+
   @Delete(':id')
   @HttpCode(204)
   delete(

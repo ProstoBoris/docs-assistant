@@ -27,11 +27,18 @@ export class IndexingService {
   ) {}
 
   /**
-   * Indexes a document, replacing any chunks from an earlier run. Ends
-   * with the document "ready" or "failed"; never throws for a document
-   * that can't be indexed, only records why.
+   * Indexes a document, replacing any chunks from an earlier run, and
+   * marks it "ready", or "failed" with the reason.
+   *
+   * A file that can't be read fails for good. Any other error (an outage)
+   * fails the document only when `lastAttempt` is true; otherwise index()
+   * rethrows it, the document stays "processing", and the caller (the
+   * job queue) tries again later.
    */
-  async index(documentId: string): Promise<void> {
+  async index(
+    documentId: string,
+    { lastAttempt = true }: { lastAttempt?: boolean } = {},
+  ): Promise<void> {
     const document = await this.documents.findOneBy({ id: documentId });
     if (!document) {
       return; // Deleted before its turn came.
@@ -79,17 +86,29 @@ export class IndexingService {
         `Indexed document ${documentId}: ${chunks.length} chunks`,
       );
     } catch (error) {
-      const reason =
-        error instanceof UnreadableDocumentError
-          ? error.message
-          : 'Indexing failed because of a server problem. Try again later.';
-      if (!(error instanceof UnreadableDocumentError)) {
-        this.logger.error(`Could not index document ${documentId}`, error);
+      if (error instanceof UnreadableDocumentError) {
+        await this.markFailed(documentId, error.message);
+        return;
       }
-      await this.documents.update(documentId, {
-        status: 'failed',
-        failureReason: reason,
-      });
+      if (!lastAttempt) {
+        this.logger.warn(
+          `Could not index document ${documentId}; will try again`,
+          error,
+        );
+        throw error;
+      }
+      this.logger.error(`Could not index document ${documentId}`, error);
+      await this.markFailed(
+        documentId,
+        'Indexing failed because of a server problem. Try again later.',
+      );
     }
+  }
+
+  private async markFailed(documentId: string, reason: string): Promise<void> {
+    await this.documents.update(documentId, {
+      status: 'failed',
+      failureReason: reason,
+    });
   }
 }
