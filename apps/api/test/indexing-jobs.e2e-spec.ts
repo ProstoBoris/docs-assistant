@@ -1,12 +1,15 @@
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import { readFile } from 'node:fs/promises';
+import { PgBoss } from 'pg-boss';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { EMBEDDINGS } from '../src/embeddings/embeddings.js';
 import {
+  INDEXING_DEAD_LETTER_QUEUE,
   INDEXING_QUEUE_OPTIONS,
   type IndexingQueueOptions,
 } from '../src/indexing/indexing-queue.js';
@@ -168,5 +171,32 @@ describe('Indexing jobs (e2e)', { timeout: 20_000 }, () => {
       failureReason: null,
     });
     expect((await waitUntilIndexed(id)).status).toBe('ready');
+  });
+
+  it('fails a document whose job was given up on without an answer', async () => {
+    const stuck = await upload(Buffer.from('Some notes.'), 'stuck.txt');
+    const indexed = await upload(Buffer.from('Other notes.'), 'indexed.txt');
+    await waitUntilIndexed(stuck);
+    await waitUntilIndexed(indexed);
+    // As if the container had stopped during the last attempt.
+    await app
+      .get(DataSource)
+      .query(`UPDATE documents SET status = 'processing' WHERE id = $1`, [
+        stuck,
+      ]);
+
+    // What pg-boss does when the last attempt times out.
+    const boss = app.get(PgBoss);
+    await boss.send(INDEXING_DEAD_LETTER_QUEUE, { documentId: stuck });
+    await boss.send(INDEXING_DEAD_LETTER_QUEUE, { documentId: indexed });
+
+    expect(await waitUntilIndexed(stuck)).toMatchObject({
+      status: 'failed',
+      failureReason:
+        'Indexing failed because of a server problem. Try again later.',
+    });
+    // Give the second job time to run, then check it changed nothing.
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    expect((await waitUntilIndexed(indexed)).status).toBe('ready');
   });
 });

@@ -1,12 +1,15 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Document } from '../documents/document.entity.js';
 import { EMBEDDINGS, type Embeddings } from '../embeddings/embeddings.js';
 import { FILE_STORAGE, type FileStorage } from '../storage/file-storage.js';
 import { chunkPages } from './chunk-text.js';
 import { DocumentChunk } from './document-chunk.entity.js';
 import { extractText, UnreadableDocumentError } from './extract-text.js';
+
+const SERVER_PROBLEM =
+  'Indexing failed because of a server problem. Try again later.';
 
 /** Rows per INSERT, so a long document doesn't become one huge query. */
 const INSERT_BATCH_SIZE = 100;
@@ -98,11 +101,19 @@ export class IndexingService {
         throw error;
       }
       this.logger.error(`Could not index document ${documentId}`, error);
-      await this.markFailed(
-        documentId,
-        'Indexing failed because of a server problem. Try again later.',
-      );
+      await this.markFailed(documentId, SERVER_PROBLEM);
     }
+  }
+
+  /**
+   * Fails a document whose indexing was given up on without an answer.
+   * Leaves it alone if it was indexed after all, or failed already.
+   */
+  async markAbandoned(documentId: string): Promise<void> {
+    await this.documents.update(
+      { id: documentId, status: In(['uploaded', 'processing']) },
+      { status: 'failed', failureReason: SERVER_PROBLEM },
+    );
   }
 
   private async markFailed(documentId: string, reason: string): Promise<void> {

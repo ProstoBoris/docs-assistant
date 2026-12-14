@@ -3,8 +3,12 @@ import {
   Injectable,
   type OnApplicationBootstrap,
 } from '@nestjs/common';
-import { PgBoss, type JobWithMetadata } from 'pg-boss';
-import { INDEXING_QUEUE, type IndexDocumentJob } from './indexing-queue.js';
+import { PgBoss, type Job, type JobWithMetadata } from 'pg-boss';
+import {
+  INDEXING_DEAD_LETTER_QUEUE,
+  INDEXING_QUEUE,
+  type IndexDocumentJob,
+} from './indexing-queue.js';
 import { IndexingService } from './indexing.service.js';
 
 /** Jobs this app instance indexes at the same time. */
@@ -36,6 +40,15 @@ export class IndexingWorker implements OnApplicationBootstrap {
         await this.indexing.index(job.data.documentId, {
           lastAttempt: job.retryCount >= job.retryLimit,
         });
+      },
+    );
+
+    // A job only lands here if every attempt died without an answer, so
+    // the document would otherwise stay "processing" forever.
+    await this.boss.work(
+      INDEXING_DEAD_LETTER_QUEUE,
+      async ([job]: Job<IndexDocumentJob>[]) => {
+        await this.indexing.markAbandoned(job.data.documentId);
       },
     );
   }

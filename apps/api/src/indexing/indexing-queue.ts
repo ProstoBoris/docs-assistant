@@ -4,6 +4,13 @@ import type { EntityManager } from 'typeorm';
 
 export const INDEXING_QUEUE = 'index-document';
 
+/**
+ * Where pg-boss moves an indexing job that failed for good without the
+ * worker recording why, e.g. its last attempt ran out of time or the
+ * container stopped mid-job.
+ */
+export const INDEXING_DEAD_LETTER_QUEUE = 'index-document-failed';
+
 export type IndexDocumentJob = { documentId: string };
 
 /** Retry and timeout settings for indexing jobs. */
@@ -37,12 +44,16 @@ export class IndexingQueue implements OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
+    // The dead letter queue must exist before a queue can point to it.
+    if (!(await this.boss.getQueue(INDEXING_DEAD_LETTER_QUEUE))) {
+      await this.boss.createQueue(INDEXING_DEAD_LETTER_QUEUE);
+    }
     // Creates the queue on first start; updates its settings after that.
-    const existing = await this.boss.getQueue(INDEXING_QUEUE);
-    if (existing) {
-      await this.boss.updateQueue(INDEXING_QUEUE, this.options);
+    const options = { ...this.options, deadLetter: INDEXING_DEAD_LETTER_QUEUE };
+    if (await this.boss.getQueue(INDEXING_QUEUE)) {
+      await this.boss.updateQueue(INDEXING_QUEUE, options);
     } else {
-      await this.boss.createQueue(INDEXING_QUEUE, this.options);
+      await this.boss.createQueue(INDEXING_QUEUE, options);
     }
   }
 
