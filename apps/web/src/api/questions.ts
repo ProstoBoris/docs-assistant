@@ -11,10 +11,21 @@ export type Citation = {
   passage: string
 }
 
+/** How many questions the user can still ask. */
+export type Quota = {
+  /** Questions allowed in any 24 hours. */
+  limit: number
+  remaining: number
+  /** When one more question frees up; null when none are used. */
+  resetsAt: string | null
+}
+
 export type Answer = {
   /** The answer, citing passages as [1], [2]… */
   answer: string
   citations: Citation[]
+  /** The user's quota after this question. */
+  quota: Quota
 }
 
 /** Mirrors the API's limit, so the form can say so before sending. */
@@ -25,6 +36,31 @@ export function askQuestion(question: string): Promise<Answer> {
     method: 'POST',
     body: JSON.stringify({ question }),
   })
+}
+
+export function getQuota(): Promise<Quota> {
+  return apiFetch<Quota>('/api/questions/quota')
+}
+
+/**
+ * "18 of 20 questions left today", or when none are left, when the next
+ * one frees up: "You can ask again at 3:15 PM", with the date if it isn't
+ * today.
+ */
+export function describeQuota(quota: Quota, now = new Date()): string {
+  if (quota.remaining > 0 || quota.resetsAt === null) {
+    return `${quota.remaining} of ${quota.limit} questions left today`
+  }
+  const resetsAt = new Date(quota.resetsAt)
+  const time = resetsAt.toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+  const sameDay = resetsAt.toDateString() === now.toDateString()
+  const when = sameDay
+    ? time
+    : `${time} on ${resetsAt.toLocaleDateString([], { month: 'short', day: 'numeric' })}`
+  return `You've used all ${quota.limit} questions for today. You can ask again at ${when}.`
 }
 
 /** A run of answer text, or a citation marker to show as a link. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeSource, splitAnswer, type Citation } from './questions'
+import { describeQuota, describeSource, splitAnswer, type Citation } from './questions'
 
 function citation(number: number, page: number | null = null): Citation {
   return {
@@ -46,5 +46,32 @@ describe('describeSource', () => {
 
   it('names only the file when there are no pages', () => {
     expect(describeSource(citation(1))).toBe('handbook.pdf')
+  })
+})
+
+describe('describeQuota', () => {
+  const now = new Date(2026, 11, 15, 9, 0)
+
+  it('counts the questions left', () => {
+    expect(describeQuota({ limit: 20, remaining: 18, resetsAt: null }, now)).toBe(
+      '18 of 20 questions left today',
+    )
+  })
+
+  it('says when the next question frees up', () => {
+    const resetsAt = new Date(2026, 11, 15, 15, 5).toISOString()
+    const text = describeQuota({ limit: 20, remaining: 0, resetsAt }, now)
+
+    expect(text).toMatch(/^You've used all 20 questions for today\. You can ask again at /)
+    expect(text).toContain(
+      new Date(resetsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+    )
+    expect(text).not.toContain(' on ')
+  })
+
+  it('adds the date when that is not today', () => {
+    const resetsAt = new Date(2026, 11, 16, 8, 30).toISOString()
+
+    expect(describeQuota({ limit: 20, remaining: 0, resetsAt }, now)).toContain(' on ')
   })
 })

@@ -555,14 +555,29 @@ a {
   white-space: pre-wrap;
 }
 
-.ask__form {
+.ask__composer {
   position: sticky;
-  bottom: 16px;
+  bottom: 0;
+  margin-top: auto;
+  padding: 8px 0 16px;
+  /* Hides the answers scrolling underneath. */
+  background: var(--bg);
+}
+
+.ask__form {
   display: flex;
   align-items: flex-end;
   gap: 10px;
-  margin-top: auto;
   padding: 10px;
+}
+
+.ask__quota {
+  margin: 6px 4px 0;
+  font-size: 0.85rem;
+}
+
+.ask__quota--out {
+  color: var(--danger);
 }
 
 .ask__form textarea {

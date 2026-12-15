@@ -1,7 +1,14 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
-import { askQuestion, MAX_QUESTION_LENGTH, type Answer } from '../api/questions'
+import { ApiError } from '../api/client'
+import {
+  askQuestion,
+  describeQuota,
+  getQuota,
+  MAX_QUESTION_LENGTH,
+  type Answer,
+} from '../api/questions'
 import { AnswerView } from '../components/AnswerView'
 import { FormErrors } from '../components/FormErrors'
 
@@ -19,18 +26,28 @@ export function AskPage() {
   const [question, setQuestion] = useState('')
   const nextId = useRef(1)
   const bottom = useRef<HTMLDivElement>(null)
+  const queryClient = useQueryClient()
+
+  const quota = useQuery({ queryKey: ['questions', 'quota'], queryFn: getQuota })
 
   const ask = useMutation({
     mutationFn: ({ question }: { id: number; question: string }) =>
       askQuestion(question),
-    onSuccess: (answer, { id }) =>
+    onSuccess: (answer, { id }) => {
       setTurns((current) =>
         current.map((turn) => (turn.id === id ? { ...turn, answer } : turn)),
-      ),
-    onError: (error, { id }) =>
+      )
+      // Every answer says how many questions are left.
+      queryClient.setQueryData(['questions', 'quota'], answer.quota)
+    },
+    onError: (error, { id }) => {
       setTurns((current) =>
         current.map((turn) => (turn.id === id ? { ...turn, error } : turn)),
-      ),
+      )
+      if (error instanceof ApiError && error.status === 429) {
+        void queryClient.invalidateQueries({ queryKey: ['questions', 'quota'] })
+      }
+    },
   })
 
   // Keeps the newest question and its answer in view.
@@ -39,7 +56,8 @@ export function AskPage() {
   }, [turns])
 
   const trimmed = question.trim()
-  const canAsk = trimmed !== '' && !ask.isPending
+  const outOfQuestions = quota.data?.remaining === 0
+  const canAsk = trimmed !== '' && !ask.isPending && !outOfQuestions
 
   function submit(event?: FormEvent) {
     event?.preventDefault()
@@ -93,23 +111,30 @@ export function AskPage() {
       )}
       <div ref={bottom} />
 
-      <form className="card ask__form" onSubmit={submit}>
-        <label htmlFor="question" className="visually-hidden">
-          Your question
-        </label>
-        <textarea
-          id="question"
-          rows={2}
-          maxLength={MAX_QUESTION_LENGTH}
-          placeholder="Ask a question about your documents"
-          value={question}
-          onChange={(event) => setQuestion(event.target.value)}
-          onKeyDown={onKeyDown}
-        />
-        <button type="submit" className="button" disabled={!canAsk}>
-          {ask.isPending ? 'Answering…' : 'Ask'}
-        </button>
-      </form>
+      <div className="ask__composer">
+        <form className="card ask__form" onSubmit={submit}>
+          <label htmlFor="question" className="visually-hidden">
+            Your question
+          </label>
+          <textarea
+            id="question"
+            rows={2}
+            maxLength={MAX_QUESTION_LENGTH}
+            placeholder="Ask a question about your documents"
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+            onKeyDown={onKeyDown}
+          />
+          <button type="submit" className="button" disabled={!canAsk}>
+            {ask.isPending ? 'Answering…' : 'Ask'}
+          </button>
+        </form>
+        {quota.data && (
+          <p className={outOfQuestions ? 'ask__quota ask__quota--out' : 'ask__quota muted'}>
+            {describeQuota(quota.data)}
+          </p>
+        )}
+      </div>
     </section>
   )
 }
