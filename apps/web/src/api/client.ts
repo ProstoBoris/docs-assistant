@@ -26,6 +26,8 @@ export type User = {
   id: string
   email: string
   displayName: string
+  /** The shared, read-only demo account. */
+  demo: boolean
   createdAt: string
 }
 

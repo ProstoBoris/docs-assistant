@@ -16,7 +16,10 @@ export function RequireAuth() {
   return <Outlet />
 }
 
-/** Pages for visitors, like login. Signed-in users go to the home page. */
+/**
+ * Pages for visitors, like login. Signed-in users go to the home page, and
+ * the demo straight to asking, since its documents are already indexed.
+ */
 export function GuestOnly() {
   const auth = useAuth()
 
@@ -24,7 +27,7 @@ export function GuestOnly() {
     return <p className="muted">Loading…</p>
   }
   if (auth.status === 'signedIn') {
-    return <Navigate to="/" replace />
+    return <Navigate to={auth.user.demo ? '/ask' : '/'} replace />
   }
   return <Outlet />
 }

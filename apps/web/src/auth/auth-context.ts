@@ -9,6 +9,7 @@ export type AuthState =
 
 export type AuthContextValue = AuthState & {
   login: (credentials: Credentials) => Promise<void>
+  tryDemo: () => Promise<void>
   register: (registration: Registration) => Promise<void>
   logout: () => Promise<void>
 }

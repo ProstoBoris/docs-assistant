@@ -31,6 +31,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login: async (credentials: authApi.Credentials) => {
         await authApi.login(credentials)
       },
+      tryDemo: async () => {
+        await authApi.loginAsDemo()
+      },
       register: async (registration: authApi.Registration) => {
         await authApi.register(registration)
         // Only email and password: the API rejects unexpected fields.

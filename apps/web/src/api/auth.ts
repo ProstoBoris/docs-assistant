@@ -18,6 +18,13 @@ export async function login(credentials: Credentials): Promise<Session> {
   return session
 }
 
+/** Signs in to the shared demo account, which needs no password. */
+export async function loginAsDemo(): Promise<Session> {
+  const session = await apiFetch<Session>('/api/auth/demo', { method: 'POST' })
+  startSession(session)
+  return session
+}
+
 export function register(registration: Registration): Promise<User> {
   return apiFetch<User>('/api/auth/register', {
     method: 'POST',

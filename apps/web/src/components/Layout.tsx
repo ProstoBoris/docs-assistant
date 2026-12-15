@@ -1,9 +1,17 @@
-import { Link, NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import { ApiStatus } from './ApiStatus'
 
 export function Layout() {
   const auth = useAuth()
+  const navigate = useNavigate()
+  const isDemo = auth.status === 'signedIn' && auth.user.demo
+
+  // Leaves the demo for the sign-up page, which is only for visitors.
+  async function signUp() {
+    await auth.logout()
+    void navigate('/register')
+  }
 
   return (
     <div className="shell">
@@ -35,6 +43,16 @@ export function Layout() {
           )}
         </div>
       </header>
+
+      {isDemo && (
+        <p className="demo-banner" role="status">
+          You're trying the read-only demo with sample documents.{' '}
+          <button type="button" className="link-button" onClick={() => void signUp()}>
+            Create a free account
+          </button>{' '}
+          to upload your own.
+        </p>
+      )}
 
       <main>
         <Outlet />

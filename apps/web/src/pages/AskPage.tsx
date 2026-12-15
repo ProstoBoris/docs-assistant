@@ -9,8 +9,16 @@ import {
   MAX_QUESTION_LENGTH,
   type Answer,
 } from '../api/questions'
+import { useAuth } from '../auth/useAuth'
 import { AnswerView } from '../components/AnswerView'
 import { FormErrors } from '../components/FormErrors'
+
+/** Questions the demo's sample documents can answer, to start with. */
+const DEMO_QUESTIONS = [
+  'How many days of paid leave do I get?',
+  'What hotel price is allowed in Paris?',
+  'What should I do if my laptop is stolen?',
+]
 
 type Turn = {
   id: number
@@ -27,6 +35,8 @@ export function AskPage() {
   const nextId = useRef(1)
   const bottom = useRef<HTMLDivElement>(null)
   const queryClient = useQueryClient()
+  const auth = useAuth()
+  const isDemo = auth.status === 'signedIn' && auth.user.demo
 
   const quota = useQuery({ queryKey: ['questions', 'quota'], queryFn: getQuota })
 
@@ -61,13 +71,16 @@ export function AskPage() {
 
   function submit(event?: FormEvent) {
     event?.preventDefault()
-    if (!canAsk) {
-      return
+    if (canAsk) {
+      send(trimmed)
     }
+  }
+
+  function send(text: string) {
     const id = nextId.current++
-    setTurns((current) => [...current, { id, question: trimmed }])
+    setTurns((current) => [...current, { id, question: text }])
     setQuestion('')
-    ask.mutate({ id, question: trimmed })
+    ask.mutate({ id, question: text })
   }
 
   // Enter sends; Shift+Enter starts a new line.
@@ -87,7 +100,22 @@ export function AskPage() {
         </p>
       </header>
 
-      {turns.length === 0 ? (
+      {turns.length === 0 && isDemo ? (
+        <div className="suggestions">
+          <p className="muted">Try one of these:</p>
+          {DEMO_QUESTIONS.map((suggestion) => (
+            <button
+              key={suggestion}
+              type="button"
+              className="button button--quiet"
+              disabled={ask.isPending || outOfQuestions}
+              onClick={() => send(suggestion)}
+            >
+              {suggestion}
+            </button>
+          ))}
+        </div>
+      ) : turns.length === 0 ? (
         <p className="empty muted">
           Try a question like “How many days of paid leave do I get?”
         </p>

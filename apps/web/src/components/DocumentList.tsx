@@ -23,7 +23,8 @@ const STATUS_LABELS: Record<DocumentStatus, string> = {
   failed: 'Failed',
 }
 
-export function DocumentList() {
+/** The user's documents. readOnly hides Retry and Delete, for the demo. */
+export function DocumentList({ readOnly = false }: { readOnly?: boolean }) {
   const queryClient = useQueryClient()
   const documents = useQuery({
     queryKey: ['documents'],
@@ -106,49 +107,51 @@ export function DocumentList() {
             <span className={`badge badge--${document.status}`}>
               {STATUS_LABELS[document.status]}
             </span>
-            <span className="document__actions">
-              {document.status === 'failed' && (
-                <button
-                  type="button"
-                  className="button button--quiet"
-                  aria-label={`Retry indexing ${document.filename}`}
-                  disabled={retry.isPending && retry.variables === document.id}
-                  onClick={() => retry.mutate(document.id)}
-                >
-                  Retry
-                </button>
-              )}
-              {confirming === document.id ? (
-                <>
-                  <button
-                    type="button"
-                    className="button button--danger"
-                    onClick={() => {
-                      setConfirming(null)
-                      remove.mutate(document.id)
-                    }}
-                  >
-                    Delete
-                  </button>
+            {!readOnly && (
+              <span className="document__actions">
+                {document.status === 'failed' && (
                   <button
                     type="button"
                     className="button button--quiet"
-                    onClick={() => setConfirming(null)}
+                    aria-label={`Retry indexing ${document.filename}`}
+                    disabled={retry.isPending && retry.variables === document.id}
+                    onClick={() => retry.mutate(document.id)}
                   >
-                    Keep
+                    Retry
                   </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className="button button--quiet"
-                  aria-label={`Delete ${document.filename}`}
-                  onClick={() => setConfirming(document.id)}
-                >
-                  Delete
-                </button>
-              )}
-            </span>
+                )}
+                {confirming === document.id ? (
+                  <>
+                    <button
+                      type="button"
+                      className="button button--danger"
+                      onClick={() => {
+                        setConfirming(null)
+                        remove.mutate(document.id)
+                      }}
+                    >
+                      Delete
+                    </button>
+                    <button
+                      type="button"
+                      className="button button--quiet"
+                      onClick={() => setConfirming(null)}
+                    >
+                      Keep
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="button button--quiet"
+                    aria-label={`Delete ${document.filename}`}
+                    onClick={() => setConfirming(document.id)}
+                  >
+                    Delete
+                  </button>
+                )}
+              </span>
+            )}
           </li>
         ))}
       </ul>

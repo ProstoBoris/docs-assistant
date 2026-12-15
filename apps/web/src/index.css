@@ -599,3 +599,58 @@ a {
 .ask__form:focus-within {
   border-color: var(--ok);
 }
+
+.demo-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 400px;
+  margin: -24px auto 48px;
+  padding: 16px 24px;
+}
+
+.demo-offer h2 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.demo-offer p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.demo-offer .button {
+  flex-shrink: 0;
+}
+
+.demo-banner {
+  margin: 16px 0 0;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+  font-size: 0.9rem;
+}
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.suggestions p {
+  margin: 0 4px 0 0;
+}

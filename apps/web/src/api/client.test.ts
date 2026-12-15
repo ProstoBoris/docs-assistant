@@ -12,6 +12,7 @@ const user = {
   id: 'u1',
   email: 'ada@example.com',
   displayName: 'Ada',
+  demo: false,
   createdAt: '2026-01-01T00:00:00.000Z',
 }
 
