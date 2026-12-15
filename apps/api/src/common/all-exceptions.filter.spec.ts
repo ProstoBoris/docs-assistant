@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  HttpException,
   Logger,
   NotFoundException,
   ServiceUnavailableException,
@@ -53,6 +54,28 @@ describe('AllExceptionsFilter', () => {
         message: ['email must be an email', 'name is empty'],
       }),
     );
+  });
+
+  it('keeps extra fields thrown with the message', () => {
+    const { host, response } = createHost();
+
+    filter.catch(
+      new HttpException(
+        { message: 'Too many', resetsAt: '2026-12-16T10:00:00.000Z' },
+        429,
+      ),
+      host,
+    );
+
+    expect(response.status).toHaveBeenCalledWith(429);
+    expect(response.json).toHaveBeenCalledWith({
+      statusCode: 429,
+      error: 'Too Many Requests',
+      message: 'Too many',
+      resetsAt: '2026-12-16T10:00:00.000Z',
+      path: '/api/things/1',
+      timestamp: expect.any(String),
+    });
   });
 
   it('turns a unique constraint violation into 409 Conflict', () => {

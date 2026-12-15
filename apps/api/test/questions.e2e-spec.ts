@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { DataSource } from 'typeorm';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
@@ -9,7 +10,9 @@ import { IndexingService } from '../src/indexing/indexing.service.js';
 import { IndexingWorker } from '../src/indexing/indexing.worker.js';
 import { ANSWER_MODEL } from '../src/questions/answer-model.js';
 import type { AnswerResponse } from '../src/questions/answer.response.js';
+import { QUOTA_EXCEEDED } from '../src/questions/question-quota.js';
 import { NO_DOCUMENTS_ANSWER } from '../src/questions/questions.service.js';
+import type { QuotaResponse } from '../src/questions/quota.response.js';
 import { resetDatabase } from './database.js';
 import { FakeAnswerModel } from './fake-answer-model.js';
 import { FakeEmbeddings } from './fake-embeddings.js';
@@ -128,6 +131,11 @@ describe('Questions (e2e)', () => {
           passage: 'Employees get twenty five days of paid leave every year.',
         },
       ],
+      quota: {
+        limit: 3,
+        remaining: 2,
+        resetsAt: expect.any(String) as string,
+      },
     });
   });
 
@@ -140,7 +148,7 @@ describe('Questions (e2e)', () => {
       200,
     );
 
-    expect(response.body).toEqual({
+    expect(response.body).toMatchObject({
       answer: "The documents don't cover this.",
       citations: [],
     });
@@ -168,9 +176,11 @@ describe('Questions (e2e)', () => {
 
     const response = await ask(auth, 'Anything?').expect(200);
 
+    // Nothing was spent, so the question doesn't count.
     expect(response.body).toEqual({
       answer: NO_DOCUMENTS_ANSWER,
       citations: [],
+      quota: { limit: 3, remaining: 3, resetsAt: null },
     });
     expect(model.questions).toEqual([]);
   });
@@ -199,6 +209,112 @@ describe('Questions (e2e)', () => {
     expect((response.body as { message: string }).message).toBe(
       'Questions cannot be answered right now. Try again in a minute.',
     );
+  });
+
+  it('allows QUESTIONS_PER_DAY questions, then answers 429', async () => {
+    const auth = await signUp('ada@example.com');
+    await addDocument(auth, 'Some notes.', 'notes.txt');
+
+    const first = await ask(auth, 'One?').expect(200);
+    await ask(auth, 'Two?').expect(200);
+    const third = await ask(auth, 'Three?').expect(200);
+    const refused = await ask(auth, 'Four?').expect(429);
+
+    const resetsAt = (first.body as AnswerResponse).quota.resetsAt;
+    expect((third.body as AnswerResponse).quota).toEqual({
+      limit: 3,
+      remaining: 0,
+      resetsAt,
+    });
+    expect(refused.body).toMatchObject({
+      statusCode: 429,
+      message: QUOTA_EXCEEDED,
+      resetsAt,
+    });
+    // About a day after the first question.
+    const hoursAway = (Date.parse(resetsAt!) - Date.now()) / 3_600_000;
+    expect(hoursAway).toBeGreaterThan(23.9);
+    expect(hoursAway).toBeLessThanOrEqual(24);
+    expect(model.questions).toEqual(['One?', 'Two?', 'Three?']);
+  });
+
+  it('counts each user separately', async () => {
+    const ada = await signUp('ada@example.com');
+    const bob = await signUp('bob@example.com');
+    await addDocument(ada, 'Ada notes.', 'ada.txt');
+    await addDocument(bob, 'Bob notes.', 'bob.txt');
+    for (const question of ['One?', 'Two?', 'Three?']) {
+      await ask(ada, question).expect(200);
+    }
+
+    await ask(bob, 'Mine?').expect(200);
+    await ask(ada, 'Four?').expect(429);
+  });
+
+  it('frees a question up 24 hours after it was asked', async () => {
+    const auth = await signUp('ada@example.com');
+    await addDocument(auth, 'Some notes.', 'notes.txt');
+    for (const question of ['One?', 'Two?', 'Three?']) {
+      await ask(auth, question).expect(200);
+    }
+    // Make the first question a day old.
+    await app.get(DataSource).query(
+      `UPDATE question_log SET asked_at = now() - interval '24 hours'
+         WHERE asked_at = (SELECT min(asked_at) FROM question_log)`,
+    );
+
+    const response = await ask(auth, 'Four?').expect(200);
+
+    expect((response.body as AnswerResponse).quota.remaining).toBe(0);
+    expect(
+      await app.get(DataSource).query('SELECT id FROM question_log'),
+    ).toHaveLength(3);
+  });
+
+  it('never lets questions sent at once go over the limit', async () => {
+    const auth = await signUp('ada@example.com');
+    await addDocument(auth, 'Some notes.', 'notes.txt');
+
+    const statuses = await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        ask(auth, `Question ${i}?`).then((response) => response.status),
+      ),
+    );
+
+    expect(statuses.filter((status) => status === 200)).toHaveLength(3);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(3);
+  });
+
+  it("doesn't count a question OpenAI couldn't answer", async () => {
+    const auth = await signUp('ada@example.com');
+    await addDocument(auth, 'Some notes.', 'notes.txt');
+    model.failWith = new Error('429 Rate limit reached');
+    await ask(auth, 'Anything?').expect(503);
+
+    const quota = await request(app.getHttpServer())
+      .get('/api/questions/quota')
+      .set('Authorization', auth)
+      .expect(200);
+
+    expect(quota.body).toEqual<QuotaResponse>({
+      limit: 3,
+      remaining: 3,
+      resetsAt: null,
+    });
+  });
+
+  it('reports the quota without using it', async () => {
+    const auth = await signUp('ada@example.com');
+    await addDocument(auth, 'Some notes.', 'notes.txt');
+    const answered = await ask(auth, 'One?').expect(200);
+
+    const quota = await request(app.getHttpServer())
+      .get('/api/questions/quota')
+      .set('Authorization', auth)
+      .expect(200);
+
+    expect(quota.body).toEqual((answered.body as AnswerResponse).quota);
+    await request(app.getHttpServer()).get('/api/questions/quota').expect(401);
   });
 
   it('rejects an empty or overly long question', async () => {

@@ -35,6 +35,9 @@ const baseSchema = z.object({
   // The OpenAI model that writes answers. A small, cheap one is enough,
   // since it only has to find the answer in a few passages.
   OPENAI_ANSWER_MODEL: z.string().min(1).default('gpt-6-luna'),
+  // Questions each user can ask in any 24 hours. Every question costs an
+  // OpenAI call, so this caps what one account can spend.
+  QUESTIONS_PER_DAY: z.coerce.number().int().positive().default(20),
 });
 
 export const envSchema = baseSchema.refine(

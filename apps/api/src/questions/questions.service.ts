@@ -10,6 +10,7 @@ import { ANSWER_MODEL, type AnswerModel } from './answer-model.js';
 import type { AnswerResponse } from './answer.response.js';
 import { ChunkSearch } from './chunk-search.js';
 import { renumberCitations } from './citations.js';
+import { QuestionQuota } from './question-quota.js';
 
 /**
  * Passages given to the model per question. More finds answers spread
@@ -36,9 +37,37 @@ export class QuestionsService {
     @Inject(EMBEDDINGS) private readonly embeddings: Embeddings,
     @Inject(ANSWER_MODEL) private readonly model: AnswerModel,
     private readonly search: ChunkSearch,
+    private readonly quota: QuestionQuota,
   ) {}
 
+  /**
+   * Counts the question against the user's quota first, and gives it back
+   * if it couldn't be answered or needed no answer from the model.
+   */
   async ask(user: AuthUser, question: string): Promise<AnswerResponse> {
+    const ticket = await this.quota.take(user.id);
+    let result: Omit<AnswerResponse, 'quota'> | null;
+    try {
+      result = await this.answer(user, question);
+    } catch (error) {
+      await this.quota.giveBack(ticket, user.id);
+      throw error;
+    }
+    if (result === null) {
+      return {
+        answer: NO_DOCUMENTS_ANSWER,
+        citations: [],
+        quota: await this.quota.giveBack(ticket, user.id),
+      };
+    }
+    return { ...result, quota: ticket.quota };
+  }
+
+  /** The answer, or null when the user has no indexed passages. */
+  private async answer(
+    user: AuthUser,
+    question: string,
+  ): Promise<Omit<AnswerResponse, 'quota'> | null> {
     const [embedding] = await this.unlessUnavailable(
       this.embeddings.embed([question]),
     );
@@ -48,7 +77,7 @@ export class QuestionsService {
       SOURCES_PER_QUESTION,
     );
     if (chunks.length === 0) {
-      return { answer: NO_DOCUMENTS_ANSWER, citations: [] };
+      return null;
     }
 
     const raw = await this.unlessUnavailable(

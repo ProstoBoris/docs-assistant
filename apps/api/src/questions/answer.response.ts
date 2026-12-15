@@ -1,3 +1,5 @@
+import type { QuotaResponse } from './quota.response.js';
+
 /** A passage an answer cites, with enough detail to show and open it. */
 export type CitationResponse = {
   /** The number used in the answer text: 1 for [1], and so on. */
@@ -15,4 +17,6 @@ export type AnswerResponse = {
   answer: string;
   /** One entry per number used in the answer, in order. */
   citations: CitationResponse[];
+  /** The user's quota after this question. */
+  quota: QuotaResponse;
 };

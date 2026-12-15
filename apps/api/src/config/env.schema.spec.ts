@@ -18,10 +18,20 @@ describe('validateEnv', () => {
     expect(env.REFRESH_TOKEN_TTL_DAYS).toBe(14);
     expect(env.AZURE_STORAGE_CONTAINER).toBe('documents');
     expect(env.OPENAI_ANSWER_MODEL).toBe('gpt-6-luna');
+    expect(env.QUESTIONS_PER_DAY).toBe(20);
   });
 
   it('converts PORT from a string to a number', () => {
     expect(validateEnv({ ...required, PORT: '4000' }).PORT).toBe(4000);
+  });
+
+  it('rejects a QUESTIONS_PER_DAY that is not a positive whole number', () => {
+    expect(() => validateEnv({ ...required, QUESTIONS_PER_DAY: '0' })).toThrow(
+      /QUESTIONS_PER_DAY/,
+    );
+    expect(() =>
+      validateEnv({ ...required, QUESTIONS_PER_DAY: 'many' }),
+    ).toThrow(/QUESTIONS_PER_DAY/);
   });
 
   it('rejects a missing DATABASE_URL', () => {

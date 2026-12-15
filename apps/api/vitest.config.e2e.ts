@@ -15,6 +15,8 @@ export default defineConfig({
       // Azurite, with a container of its own so tests never touch dev files.
       AZURE_STORAGE_CONNECTION_STRING: 'UseDevelopmentStorage=true',
       AZURE_STORAGE_CONTAINER: 'documents-test',
+      // Small, so tests reach the limit quickly.
+      QUESTIONS_PER_DAY: '3',
     },
     // Test files share one database, so run them one at a time.
     fileParallelism: false,

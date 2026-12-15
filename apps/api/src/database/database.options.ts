@@ -2,6 +2,7 @@ import type { DataSourceOptions } from 'typeorm';
 import { RefreshToken } from '../auth/refresh-token.entity.js';
 import { Document } from '../documents/document.entity.js';
 import { DocumentChunk } from '../indexing/document-chunk.entity.js';
+import { QuestionLogEntry } from '../questions/question-log-entry.entity.js';
 import { User } from '../users/user.entity.js';
 import { migrations } from './migrations/index.js';
 
@@ -13,7 +14,7 @@ export function buildDataSourceOptions(databaseUrl: string): DataSourceOptions {
   return {
     type: 'postgres',
     url: databaseUrl,
-    entities: [User, RefreshToken, Document, DocumentChunk],
+    entities: [User, RefreshToken, Document, DocumentChunk, QuestionLogEntry],
     migrations,
     // The schema changes only through migrations, never automatically.
     synchronize: false,

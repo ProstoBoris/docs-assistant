@@ -17,6 +17,8 @@ export type ErrorResponse = {
   message: string | string[];
   path: string;
   timestamp: string;
+  /** Anything else the exception told the client, such as when to retry. */
+  [detail: string]: unknown;
 };
 
 // Postgres error code for a unique constraint violation.
@@ -45,7 +47,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
     }
 
-    const { statusCode, message } = this.describe(exception);
+    const { statusCode, message, details } = this.describe(exception);
 
     if (statusCode >= 500) {
       this.logger.error(
@@ -55,6 +57,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     const body: ErrorResponse = {
+      ...details,
       statusCode,
       error: STATUS_CODES[statusCode] ?? 'Error',
       message,
@@ -67,14 +70,26 @@ export class AllExceptionsFilter implements ExceptionFilter {
   private describe(exception: unknown): {
     statusCode: number;
     message: string | string[];
+    details?: Record<string, unknown>;
   } {
     if (exception instanceof HttpException) {
       const body = exception.getResponse();
-      const message =
-        typeof body === 'string'
-          ? body
-          : (body as { message: string | string[] }).message;
-      return { statusCode: exception.getStatus(), message };
+      if (typeof body === 'string') {
+        return { statusCode: exception.getStatus(), message: body };
+      }
+      // Extra fields thrown with the message, such as when a quota
+      // resets, reach the client too.
+      const {
+        message,
+        statusCode: _statusCode,
+        error: _error,
+        ...details
+      } = body as {
+        message: string | string[];
+        statusCode?: unknown;
+        error?: unknown;
+      };
+      return { statusCode: exception.getStatus(), message, details };
     }
 
     if (
