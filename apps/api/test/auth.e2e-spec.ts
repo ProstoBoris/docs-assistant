@@ -45,6 +45,7 @@ describe('Auth (e2e)', () => {
         id: expect.any(String),
         email: 'ada@example.com',
         displayName: 'Ada Lovelace',
+        demo: false,
         createdAt: expect.any(String),
       });
     });

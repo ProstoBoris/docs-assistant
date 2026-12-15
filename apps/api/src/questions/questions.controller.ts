@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Ip, Post } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { AnswerResponse } from './answer.response.js';
@@ -17,8 +17,11 @@ export class QuestionsController {
 
   /** How many questions the user has left, to show before they ask. */
   @Get('quota')
-  getQuota(@CurrentUser() user: AuthUser): Promise<QuotaResponse> {
-    return this.quota.status(user.id);
+  getQuota(
+    @CurrentUser() user: AuthUser,
+    @Ip() ip: string,
+  ): Promise<QuotaResponse> {
+    return this.quota.status({ user, ip });
   }
 
   // 200, not 201: asking creates nothing on the server.
@@ -26,8 +29,9 @@ export class QuestionsController {
   @HttpCode(200)
   ask(
     @CurrentUser() user: AuthUser,
+    @Ip() ip: string,
     @Body() body: AskQuestionDto,
   ): Promise<AnswerResponse> {
-    return this.questions.ask(user, body.question);
+    return this.questions.ask({ user, ip }, body.question);
   }
 }

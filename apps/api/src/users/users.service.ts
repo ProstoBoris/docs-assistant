@@ -3,7 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './user.entity.js';
 
-export type NewUser = Pick<User, 'email' | 'displayName' | 'passwordHash'>;
+export type NewUser = Pick<User, 'email' | 'displayName' | 'passwordHash'> &
+  Partial<Pick<User, 'isDemo'>>;
 
 @Injectable()
 export class UsersService {
@@ -21,6 +22,11 @@ export class UsersService {
 
   findById(id: string): Promise<User | null> {
     return this.users.findOneBy({ id });
+  }
+
+  /** The shared demo account, if the demo has been set up. */
+  findDemo(): Promise<User | null> {
+    return this.users.findOneBy({ isDemo: true });
   }
 
   /** The only lookup that loads the password hash, for checking a login. */

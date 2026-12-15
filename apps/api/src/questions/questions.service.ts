@@ -10,7 +10,7 @@ import { ANSWER_MODEL, type AnswerModel } from './answer-model.js';
 import type { AnswerResponse } from './answer.response.js';
 import { ChunkSearch } from './chunk-search.js';
 import { renumberCitations } from './citations.js';
-import { QuestionQuota } from './question-quota.js';
+import { QuestionQuota, type Asker } from './question-quota.js';
 
 /**
  * Passages given to the model per question. More finds answers spread
@@ -44,20 +44,21 @@ export class QuestionsService {
    * Counts the question against the user's quota first, and gives it back
    * if it couldn't be answered or needed no answer from the model.
    */
-  async ask(user: AuthUser, question: string): Promise<AnswerResponse> {
-    const ticket = await this.quota.take(user.id);
+  async ask(asker: Asker, question: string): Promise<AnswerResponse> {
+    const { user } = asker;
+    const ticket = await this.quota.take(asker);
     let result: Omit<AnswerResponse, 'quota'> | null;
     try {
       result = await this.answer(user, question);
     } catch (error) {
-      await this.quota.giveBack(ticket, user.id);
+      await this.quota.giveBack(ticket, asker);
       throw error;
     }
     if (result === null) {
       return {
         answer: NO_DOCUMENTS_ANSWER,
         citations: [],
-        quota: await this.quota.giveBack(ticket, user.id),
+        quota: await this.quota.giveBack(ticket, asker),
       };
     }
     return { ...result, quota: ticket.quota };

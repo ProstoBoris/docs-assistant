@@ -2,11 +2,17 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 
 @Entity({ name: 'users' })
+// At most one demo account.
+@Index('UQ_users_single_demo', ['isDemo'], {
+  unique: true,
+  where: '"is_demo"',
+})
 export class User {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -29,6 +35,10 @@ export class User {
     select: false,
   })
   passwordHash: string;
+
+  /** The shared demo account that visitors use without signing up. */
+  @Column({ name: 'is_demo', type: 'boolean', default: false })
+  isDemo: boolean;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

@@ -14,5 +14,7 @@ import { DocumentsService } from './documents.service.js';
   ],
   controllers: [DocumentsController],
   providers: [DocumentsService],
+  // The demo uploads its sample documents through it.
+  exports: [DocumentsService],
 })
 export class DocumentsModule {}

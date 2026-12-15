@@ -27,6 +27,10 @@ export class QuestionLogEntry {
   @JoinColumn({ name: 'user_id' })
   user?: User;
 
+  /** The visitor's address; kept only for the demo's per-visitor limit. */
+  @Column({ type: 'varchar', length: 45, nullable: true })
+  ip: string | null;
+
   @CreateDateColumn({ name: 'asked_at', type: 'timestamptz' })
   askedAt: Date;
 }

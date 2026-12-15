@@ -38,6 +38,17 @@ const baseSchema = z.object({
   // Questions each user can ask in any 24 hours. Every question costs an
   // OpenAI call, so this caps what one account can spend.
   QUESTIONS_PER_DAY: z.coerce.number().int().positive().default(20),
+  // Creates the shared, read-only demo account with sample documents when
+  // the app starts, and lets visitors sign in to it without an account.
+  DEMO_ENABLED: z.stringbool().default(false),
+  // The demo is shared, so it has limits of its own: per visitor (by IP
+  // address) and for all visitors together.
+  DEMO_QUESTIONS_PER_IP: z.coerce.number().int().positive().default(10),
+  DEMO_QUESTIONS_PER_DAY: z.coerce.number().int().positive().default(200),
+  // How many proxies sit in front of the app and add X-Forwarded-For. 0
+  // locally; 1 on Azure Container Apps, whose ingress is one proxy. Without
+  // it, every visitor seems to come from the proxy's address.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
 });
 
 export const envSchema = baseSchema.refine(

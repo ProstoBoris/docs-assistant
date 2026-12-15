@@ -5,6 +5,8 @@ export type UserResponse = {
   id: string;
   email: string;
   displayName: string;
+  /** True for the shared, read-only demo account. */
+  demo: boolean;
   createdAt: string;
 };
 
@@ -13,6 +15,7 @@ export function toUserResponse(user: User): UserResponse {
     id: user.id,
     email: user.email,
     displayName: user.displayName,
+    demo: user.isDemo,
     createdAt: user.createdAt.toISOString(),
   };
 }

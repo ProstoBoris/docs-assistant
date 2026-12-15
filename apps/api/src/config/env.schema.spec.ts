@@ -19,6 +19,10 @@ describe('validateEnv', () => {
     expect(env.AZURE_STORAGE_CONTAINER).toBe('documents');
     expect(env.OPENAI_ANSWER_MODEL).toBe('gpt-6-luna');
     expect(env.QUESTIONS_PER_DAY).toBe(20);
+    expect(env.DEMO_ENABLED).toBe(false);
+    expect(env.DEMO_QUESTIONS_PER_IP).toBe(10);
+    expect(env.DEMO_QUESTIONS_PER_DAY).toBe(200);
+    expect(env.TRUST_PROXY_HOPS).toBe(0);
   });
 
   it('converts PORT from a string to a number', () => {
@@ -32,6 +36,18 @@ describe('validateEnv', () => {
     expect(() =>
       validateEnv({ ...required, QUESTIONS_PER_DAY: 'many' }),
     ).toThrow(/QUESTIONS_PER_DAY/);
+  });
+
+  it('reads DEMO_ENABLED as a boolean', () => {
+    expect(
+      validateEnv({ ...required, DEMO_ENABLED: 'true' }).DEMO_ENABLED,
+    ).toBe(true);
+    expect(
+      validateEnv({ ...required, DEMO_ENABLED: 'false' }).DEMO_ENABLED,
+    ).toBe(false);
+    expect(() => validateEnv({ ...required, DEMO_ENABLED: 'maybe' })).toThrow(
+      /DEMO_ENABLED/,
+    );
   });
 
   it('rejects a missing DATABASE_URL', () => {

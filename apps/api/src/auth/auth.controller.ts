@@ -58,6 +58,17 @@ export class AuthController {
     return this.startSession(response, await this.auth.login(dto));
   }
 
+  // Lets visitors try the app without signing up. Each visitor gets a
+  // session of their own on the shared, read-only demo account.
+  @Public()
+  @Post('demo')
+  @HttpCode(200)
+  async demo(
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<LoginResponse> {
+    return this.startSession(response, await this.auth.loginAsDemo());
+  }
+
   // Public because the access token has usually expired by the time the
   // client calls this; the refresh token cookie is the credential here.
   @Public()

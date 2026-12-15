@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -82,6 +83,18 @@ export class AuthService {
     return this.createSession(user, await this.refreshTokens.issue(user.id));
   }
 
+  /**
+   * Signs a visitor in to the shared demo account. It has no usable
+   * password, so this is the only way in.
+   */
+  async loginAsDemo(): Promise<AuthSession> {
+    const user = await this.users.findDemo();
+    if (!user) {
+      throw new NotFoundException("The demo isn't available right now");
+    }
+    return this.createSession(user, await this.refreshTokens.issue(user.id));
+  }
+
   /** Swaps a refresh token for a new access token and a new refresh token. */
   async refresh(refreshToken: string): Promise<AuthSession> {
     const rotated = await this.refreshTokens.rotate(refreshToken);
@@ -113,7 +126,9 @@ export class AuthService {
     user: User,
     refreshToken: IssuedRefreshToken,
   ): Promise<AuthSession> {
-    const payload: AccessTokenPayload = { sub: user.id };
+    const payload: AccessTokenPayload = user.isDemo
+      ? { sub: user.id, demo: true }
+      : { sub: user.id };
     return {
       accessToken: await this.jwt.signAsync(payload),
       tokenType: 'Bearer',

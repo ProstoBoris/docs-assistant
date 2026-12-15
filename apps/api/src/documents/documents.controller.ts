@@ -8,11 +8,13 @@ import {
   ParseUUIDPipe,
   Post,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
+import { DemoReadOnlyGuard } from '../demo/demo-read-only.guard.js';
 import type { DocumentResponse } from './document.response.js';
 import { DocumentsService, type IncomingFile } from './documents.service.js';
 import { MAX_UPLOAD_BYTES } from './file-types.js';
@@ -31,6 +33,7 @@ export class DocumentsController {
   // Larger files are cut off while streaming in and answered with 413,
   // so an oversized upload never fills the server's memory.
   @Post()
+  @UseGuards(DemoReadOnlyGuard)
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
@@ -48,6 +51,7 @@ export class DocumentsController {
 
   // Answers 202: the document is queued, and its status shows the outcome.
   @Post(':id/reindex')
+  @UseGuards(DemoReadOnlyGuard)
   @HttpCode(202)
   reindex(
     @CurrentUser() user: AuthUser,
@@ -57,6 +61,7 @@ export class DocumentsController {
   }
 
   @Delete(':id')
+  @UseGuards(DemoReadOnlyGuard)
   @HttpCode(204)
   delete(
     @CurrentUser() user: AuthUser,

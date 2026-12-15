@@ -17,6 +17,10 @@ export default defineConfig({
       AZURE_STORAGE_CONTAINER: 'documents-test',
       // Small, so tests reach the limit quickly.
       QUESTIONS_PER_DAY: '3',
+      DEMO_QUESTIONS_PER_IP: '2',
+      DEMO_QUESTIONS_PER_DAY: '3',
+      // Lets tests pose as different visitors with X-Forwarded-For.
+      TRUST_PROXY_HOPS: '1',
     },
     // Test files share one database, so run them one at a time.
     fileParallelism: false,
