@@ -10,6 +10,11 @@ export type CitationResponse = {
   page: number | null;
   /** The passage the answer is based on. */
   passage: string;
+  /**
+   * The part of the passage that supports the answer, as character
+   * offsets into it (end exclusive), or null if it couldn't be found.
+   */
+  highlight: { start: number; end: number } | null;
 };
 
 export type AnswerResponse = {

@@ -10,6 +10,7 @@ import { ANSWER_MODEL, type AnswerModel } from './answer-model.js';
 import type { AnswerResponse } from './answer.response.js';
 import { ChunkSearch } from './chunk-search.js';
 import { renumberCitations } from './citations.js';
+import { findQuote } from './highlight.js';
 import { QuestionQuota, type Asker } from './question-quota.js';
 
 /**
@@ -93,7 +94,7 @@ export class QuestionsService {
       ),
     );
 
-    const { text, sourceNumbers } = renumberCitations(raw, chunks.length);
+    const { text, sourceNumbers } = renumberCitations(raw.text, chunks.length);
     return {
       answer: text,
       citations: sourceNumbers.map((sourceNumber, i) => {
@@ -104,6 +105,13 @@ export class QuestionsService {
           filename: chunk.filename,
           page: chunk.page,
           passage: chunk.content,
+          // The first of the model's quotes from this passage that really
+          // is in it. A quote the model made up is never highlighted.
+          highlight:
+            raw.quotes
+              .filter((quote) => quote.source === sourceNumber)
+              .map((quote) => findQuote(chunk.content, quote.quote))
+              .find((found) => found !== null) ?? null,
         };
       }),
     };

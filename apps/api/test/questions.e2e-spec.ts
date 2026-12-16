@@ -48,6 +48,7 @@ describe('Questions (e2e)', () => {
     await resetDatabase(app);
     embeddings.failWith = null;
     model.reply = () => 'From the documents [1].';
+    model.quote = () => [];
     model.failWith = null;
     model.questions = [];
     model.lastSources = [];
@@ -122,6 +123,7 @@ describe('Questions (e2e)', () => {
           filename: 'kitchen.txt',
           page: null,
           passage: 'The office kitchen closes at six.',
+          highlight: null,
         },
         {
           number: 2,
@@ -129,6 +131,7 @@ describe('Questions (e2e)', () => {
           filename: 'leave.md',
           page: null,
           passage: 'Employees get twenty five days of paid leave every year.',
+          highlight: null,
         },
       ],
       quota: {
@@ -137,6 +140,35 @@ describe('Questions (e2e)', () => {
         resetsAt: expect.any(String) as string,
       },
     });
+  });
+
+  it('highlights the quote that supports each citation', async () => {
+    const auth = await signUp('ada@example.com');
+    await addDocument(
+      auth,
+      'Leave is earned monthly. Employees get twenty five days of paid leave every year.',
+      'leave.md',
+    );
+    await addDocument(auth, 'The office kitchen closes at six.', 'kitchen.txt');
+    // Sources are shown closest first: leave.md is 1, kitchen.txt is 2.
+    model.reply = () => 'Kitchen [2]. Leave [1].';
+    model.quote = () => [
+      // Made up, so it gets no highlight; the real one after it does.
+      { source: 1, quote: 'Employees get thirty days off.' },
+      { source: 1, quote: 'employees get twenty five days of paid leave' },
+      { source: 2, quote: 'Not in the kitchen passage at all.' },
+    ];
+
+    const response = await ask(auth, 'How many days of paid leave?').expect(
+      200,
+    );
+
+    const [kitchen, leave] = (response.body as AnswerResponse).citations;
+    expect(kitchen).toMatchObject({ filename: 'kitchen.txt', highlight: null });
+    expect(leave.filename).toBe('leave.md');
+    expect(
+      leave.passage.slice(leave.highlight!.start, leave.highlight!.end),
+    ).toBe('Employees get twenty five days of paid leave');
   });
 
   it('returns no citations when the answer cites nothing', async () => {
