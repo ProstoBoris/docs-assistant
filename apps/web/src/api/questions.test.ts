@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { describeQuota, describeSource, splitAnswer, type Citation } from './questions'
+import {
+  describeQuota,
+  describeSource,
+  splitAnswer,
+  splitPassage,
+  type Citation,
+} from './questions'
 
 function citation(number: number, page: number | null = null): Citation {
   return {
@@ -8,6 +14,7 @@ function citation(number: number, page: number | null = null): Citation {
     filename: 'handbook.pdf',
     page,
     passage: `Passage ${number}`,
+    highlight: null,
   }
 }
 
@@ -73,5 +80,28 @@ describe('describeQuota', () => {
     const resetsAt = new Date(2026, 11, 16, 8, 30).toISOString()
 
     expect(describeQuota({ limit: 20, remaining: 0, resetsAt }, now)).toContain(' on ')
+  })
+})
+
+describe('splitPassage', () => {
+  const base = citation(1)
+
+  it('cuts the passage around its highlight', () => {
+    const passage = 'Leave is monthly. You get 25 days. Ask HR.'
+
+    expect(splitPassage({ ...base, passage, highlight: { start: 18, end: 34 } })).toEqual({
+      before: 'Leave is monthly. ',
+      highlighted: 'You get 25 days.',
+      after: ' Ask HR.',
+    })
+  })
+
+  it('returns the whole passage when there is no usable highlight', () => {
+    const passage = 'Short.'
+    const whole = { before: passage, highlighted: '', after: '' }
+
+    expect(splitPassage({ ...base, passage, highlight: null })).toEqual(whole)
+    expect(splitPassage({ ...base, passage, highlight: { start: 2, end: 99 } })).toEqual(whole)
+    expect(splitPassage({ ...base, passage, highlight: { start: 3, end: 3 } })).toEqual(whole)
   })
 })

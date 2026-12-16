@@ -654,3 +654,15 @@ a {
 .suggestions p {
   margin: 0 4px 0 0;
 }
+
+/* Positions the highlight relative to its box, for scrolling to it. */
+.passage blockquote {
+  position: relative;
+}
+
+.passage mark {
+  padding: 1px 2px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ok) 22%, transparent);
+  color: inherit;
+}

@@ -1,15 +1,27 @@
-import { useState } from 'react'
-import { describeSource, splitAnswer, type Answer } from '../api/questions'
+import { useEffect, useRef, useState } from 'react'
+import { describeSource, splitAnswer, splitPassage, type Answer } from '../api/questions'
 
 /**
  * An answer with its citations. Clicking a [n] marker or a source opens
- * the passage the answer is based on; clicking it again closes it.
+ * the passage the answer is based on, scrolled to the highlighted words
+ * that support it; clicking it again closes it.
  */
 export function AnswerView({ answer }: { answer: Answer }) {
   const [open, setOpen] = useState<number | null>(null)
   const selected = answer.citations.find((c) => c.number === open)
   const toggle = (number: number) =>
     setOpen((current) => (current === number ? null : number))
+  const parts = selected ? splitPassage(selected) : null
+  const quoteBox = useRef<HTMLQuoteElement>(null)
+  const mark = useRef<HTMLElement>(null)
+
+  // Passages can be long, so bring the highlight into view. Only the
+  // passage box scrolls, never the page.
+  useEffect(() => {
+    if (quoteBox.current) {
+      quoteBox.current.scrollTop = mark.current ? Math.max(0, mark.current.offsetTop - 8) : 0
+    }
+  }, [open])
 
   return (
     <div className="answer">
@@ -55,7 +67,11 @@ export function AnswerView({ answer }: { answer: Answer }) {
           <figcaption className="muted">
             Source {selected.number} · {describeSource(selected)}
           </figcaption>
-          <blockquote>{selected.passage}</blockquote>
+          <blockquote ref={quoteBox}>
+            {parts?.before}
+            {parts?.highlighted && <mark ref={mark}>{parts.highlighted}</mark>}
+            {parts?.after}
+          </blockquote>
         </figure>
       )}
     </div>

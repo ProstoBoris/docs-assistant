@@ -9,6 +9,11 @@ export type Citation = {
   /** The PDF page; null for text and Markdown files. */
   page: number | null
   passage: string
+  /**
+   * The part of the passage that supports the answer, as character offsets
+   * (end exclusive), or null if the server couldn't find it.
+   */
+  highlight: { start: number; end: number } | null
 }
 
 /** How many questions the user can still ask. */
@@ -92,6 +97,29 @@ export function splitAnswer(answer: string, citations: Citation[]): AnswerPart[]
     parts.push({ kind: 'text', text })
   }
   return parts
+}
+
+/** A passage cut into the text before, inside and after its highlight. */
+export type PassageParts = { before: string; highlighted: string; after: string }
+
+/**
+ * Cuts a citation's passage around its highlight. With no highlight, or one
+ * that doesn't fit the passage, the whole passage comes back as "before".
+ */
+export function splitPassage({ passage, highlight }: Citation): PassageParts {
+  if (
+    !highlight ||
+    highlight.start < 0 ||
+    highlight.end > passage.length ||
+    highlight.start >= highlight.end
+  ) {
+    return { before: passage, highlighted: '', after: '' }
+  }
+  return {
+    before: passage.slice(0, highlight.start),
+    highlighted: passage.slice(highlight.start, highlight.end),
+    after: passage.slice(highlight.end),
+  }
 }
 
 /** "handbook.pdf, page 2", or just the name for files without pages. */
