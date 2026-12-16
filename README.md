@@ -4,7 +4,7 @@ Upload documents and ask questions about them. Every answer cites the exact pass
 
 A full-stack RAG (retrieval-augmented generation) app built with React, NestJS, PostgreSQL with pgvector, and Azure.
 
-**Try it:** open the app and choose **Try the demo** on the sign-in page. The demo is a shared, read-only account with the policies of a made-up company, so no sign-up is needed.
+**Try it:** https://docs-assistant.lemoncoast-02c1c89f.polandcentral.azurecontainerapps.io (use the "Try the demo" button, no sign-up needed)
 
 ![Asking a question in the demo: the answer cites the employee handbook, and the cited passage is open below it](docs/screenshots/ask.png)
 
