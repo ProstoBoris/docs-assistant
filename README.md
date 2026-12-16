@@ -10,7 +10,7 @@ A full-stack RAG (retrieval-augmented generation) app built with React, NestJS, 
 
 ## Features
 
-- **Cited answers.** Each answer marks its sources as [1], [2] and so on. Clicking a marker shows the passage, file and page it came from. If the documents don't cover a question, the assistant says so and doesn't guess.
+- **Cited answers.** Each answer marks its sources as [1], [2] and so on. Clicking a marker or a source name opens the passage the answer is based on, with its file name and, for PDFs, its page. If the documents don't cover a question, the assistant says so and doesn't guess.
 - **PDF, TXT and Markdown uploads** up to 10 MB, with drag and drop.
 - **Background indexing.** Text is extracted, split into chunks and embedded in a job queue. The documents page shows progress, failure reasons and a Retry button.
 - **Accounts** with short-lived access tokens and rotating refresh tokens in httpOnly cookies. A reused refresh token ends the whole session family.
